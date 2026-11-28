@@ -124,30 +124,15 @@ class TouchMouseHandler(
             dragButton = btn
             listener.onMouseButton(btn, true)
         } else {
-            // Absolute fallback mode: 650ms stationary hold switches to right click
-            if (absTapConfirmed) {
-                val leftBtn = if (swapMouseButtons) MouseButtonCodes.BUTTON_RIGHT else MouseButtonCodes.BUTTON_LEFT
-                listener.onMouseButton(leftBtn, false)
-                absTapConfirmed = false
-            }
+            // Absolute fallback mode: 650ms stationary hold triggers right click without a prior left click
             absRightClickConfirmed = true
             val rightBtn = if (swapMouseButtons) MouseButtonCodes.BUTTON_LEFT else MouseButtonCodes.BUTTON_RIGHT
             listener.onMouseButton(rightBtn, true)
         }
     }
 
-    // Absolute mode 100ms tap confirmation timer
-    private val absTapConfirmRunnable = Runnable {
-        if (!isDesktopMouseMode && !absTapConfirmed && !absRightClickConfirmed && maxPointerCountInGesture == 1) {
-            absTapConfirmed = true
-            val leftBtn = if (swapMouseButtons) MouseButtonCodes.BUTTON_RIGHT else MouseButtonCodes.BUTTON_LEFT
-            listener.onMouseButton(leftBtn, true)
-        }
-    }
-
     private fun cancelTimers() {
         handler?.removeCallbacks(longPressRunnable)
-        handler?.removeCallbacks(absTapConfirmRunnable)
     }
 
     private fun scheduleTapClick(isRightClick: Boolean) {
@@ -212,7 +197,6 @@ class TouchMouseHandler(
     companion object {
         private const val TAP_BUTTON_HOLD_MS = 100L
         private const val LONG_PRESS_THRESHOLD_MS = 650L
-        private const val ABS_DOWN_DEADZONE_MS = 100L
         private const val TAP_MOVEMENT_THRESHOLD_PX = 20f
         private const val DOUBLE_TAP_DEADZONE_MS = 250L
         private const val DOUBLE_TAP_DEADZONE_PX = 60f
@@ -475,7 +459,6 @@ class TouchMouseHandler(
                             viewHeight.toShort()
                         )
                     }
-                    handler?.postDelayed(absTapConfirmRunnable, ABS_DOWN_DEADZONE_MS)
                     handler?.postDelayed(longPressRunnable, LONG_PRESS_THRESHOLD_MS)
                 }
                 return true
@@ -488,6 +471,11 @@ class TouchMouseHandler(
                     val leftBtn = if (swapMouseButtons) MouseButtonCodes.BUTTON_RIGHT else MouseButtonCodes.BUTTON_LEFT
                     listener.onMouseButton(leftBtn, false)
                     absTapConfirmed = false
+                }
+                if (absRightClickConfirmed) {
+                    val rightBtn = if (swapMouseButtons) MouseButtonCodes.BUTTON_LEFT else MouseButtonCodes.BUTTON_RIGHT
+                    listener.onMouseButton(rightBtn, false)
+                    absRightClickConfirmed = false
                 }
                 maxPointerCountInGesture = maxOf(maxPointerCountInGesture, event.pointerCount)
                 val idx = event.findPointerIndex(activePointerId).takeIf { it >= 0 } ?: 0
@@ -624,7 +612,8 @@ class TouchMouseHandler(
                 val distance = hypot((x - downX).toDouble(), (y - downY).toDouble())
 
                 // Quick single-finger tap: 100ms held click so polling games detect it
-                if (maxPointerCountInGesture == 1 && !confirmedMove && elapsed < 250 && distance < TAP_MOVEMENT_THRESHOLD_PX) {
+                val tapTimeoutMs = if (isDesktopMouseMode) 250L else LONG_PRESS_THRESHOLD_MS
+                if (maxPointerCountInGesture == 1 && !confirmedMove && elapsed < tapTimeoutMs && distance < TAP_MOVEMENT_THRESHOLD_PX) {
                     scheduleTapClick(isRightClick = false)
                     if (isDesktopMouseMode) {
                         lastTapUp = event.eventTime

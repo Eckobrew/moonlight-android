@@ -578,8 +578,14 @@ class GamepadHandler(
             rt = event.getAxisValue(MotionEvent.AXIS_GAS)
         }
 
-        if (lt != 0f) leftTriggerAxisUsed = true
-        if (rt != 0f) rightTriggerAxisUsed = true
+        if (lt != 0f) {
+            leftTriggerAxisUsed = true
+            leftTriggerPressed = false
+        }
+        if (rt != 0f) {
+            rightTriggerAxisUsed = true
+            rightTriggerPressed = false
+        }
 
         if (triggersIdleNegative) {
             lt = if (leftTriggerAxisUsed) (lt + 1.0f) / 2.0f else 0f
@@ -661,11 +667,17 @@ class GamepadHandler(
 
         when (normalizedKey) {
             KeyEvent.KEYCODE_BUTTON_L2 -> {
-                if (leftTriggerAxisUsed) return true
+                if (leftTriggerAxisUsed) {
+                    leftTriggerPressed = false
+                    return true
+                }
                 leftTriggerPressed = isDown
             }
             KeyEvent.KEYCODE_BUTTON_R2 -> {
-                if (rightTriggerAxisUsed) return true
+                if (rightTriggerAxisUsed) {
+                    rightTriggerPressed = false
+                    return true
+                }
                 rightTriggerPressed = isDown
             }
             else -> {
