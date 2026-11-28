@@ -57,7 +57,12 @@ fun HostCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable {
-                if (host.isSecurelyPaired) onSelect() else onPair()
+                when {
+                    host.status == HostStatus.OFFLINE -> onWake()
+                    host.status == HostStatus.WAKING -> Unit
+                    host.isSecurelyPaired -> onSelect()
+                    else -> onPair()
+                }
             }
     ) {
         Column(
